@@ -9,7 +9,7 @@ import {
   updateProjectVcsState,
 } from "@/lib/db/store";
 import { canCreateOrLinkRepo } from "@/lib/vcs/access";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 import { depositDeclarationDocuments, ensureProjectRepository, tokenMissingMessage } from "@/lib/vcs/repo";
 import { VcsClientError } from "@/lib/vcs/client";
 
@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   const body = (await request.json().catch(() => ({}))) as { linkOnly?: boolean; deposit?: boolean };
-  if (!getVcsToken(project.vcs.provider)) {
+  if (!(await getVcsToken(project.vcs.provider))) {
     return NextResponse.json(
       { error: tokenMissingMessage(project.vcs.provider), code: "tokenMissing" },
       { status: 409 },

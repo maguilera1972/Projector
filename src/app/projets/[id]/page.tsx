@@ -25,7 +25,7 @@ import {
   getVcsSettings,
 } from "@/lib/db/store";
 import { canCreateOrLinkRepo, canEditProjectVcs } from "@/lib/vcs/access";
-import { publicVcsDefaults } from "@/lib/vcs/settings";
+import { publicVcsDefaults } from "@/lib/vcs/tokens";
 import {
   canUserActAsChefDeProjet,
   canUserActAsMandant,
@@ -138,7 +138,7 @@ export default async function ProjectDetailPage({
     canSubmitPhase || user.role === "admin";
   const canManageTime = isTimeManager(user, project, portfolio);
   const vcsSettings = await getVcsSettings();
-  const vcsDefaults = user.role === "guest" ? null : publicVcsDefaults(vcsSettings);
+  const vcsDefaults = user.role === "guest" ? null : await publicVcsDefaults(vcsSettings);
   const canEditVcs = canEditProjectVcs(user, project, portfolio);
   const canCreateRepo = canCreateOrLinkRepo(user, project, vcsSettings, portfolio);
   const canSeeTimeAnalysis =

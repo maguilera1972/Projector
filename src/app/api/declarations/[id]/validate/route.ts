@@ -11,7 +11,7 @@ import { isPlatformAdmin } from "@/lib/hermes/project-roles";
 import { DeclarationError, validateDeclaration } from "@/lib/declarations/service";
 import { canCreateOrLinkRepo } from "@/lib/vcs/access";
 import { depositDeclarationDocuments, ensureProjectRepository, tokenMissingMessage } from "@/lib/vcs/repo";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -37,7 +37,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
       const portfolio = project.portfolioId ? await getPortfolioById(project.portfolioId) : undefined;
       if (!canCreateOrLinkRepo(user, project, settings, portfolio)) {
         repoMessage = "Création du dépôt non autorisée.";
-      } else if (!getVcsToken(project.vcs.provider)) {
+      } else if (!(await getVcsToken(project.vcs.provider))) {
         repoMessage = tokenMissingMessage(project.vcs.provider);
       } else {
         try {

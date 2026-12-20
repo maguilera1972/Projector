@@ -109,10 +109,14 @@ import type {
   ProjectDeclaration,
   SaveDeclarationInput,
   VcsAdminSettings,
+  EncryptedSecret,
   ProjectVcsLocation,
   DeclarationStatus,
+  VcsProvider,
+  VcsTokenSecrets,
 } from "@/types";
 import { defaultVcsSettings, normalizeVcsSettings } from "@/lib/vcs/settings";
+import { normalizeVcsTokenSecrets } from "@/lib/vcs/token-format";
 import { INTEGRATION_FEATURES } from "@/types";
 import { applyActivityAggregation } from "@/lib/tasks/progress";
 import { validateScheduleDates } from "@/lib/tasks/dates";
@@ -291,6 +295,7 @@ interface Database {
   taskEstimateRevisions: TaskEstimateRevision[];
   deletedTasks: DeletedTaskRecord[];
   vcsSettings: VcsAdminSettings;
+  vcsTokenSecrets: VcsTokenSecrets;
   declarations: ProjectDeclaration[];
 }
 
@@ -465,6 +470,7 @@ function normalizeDatabase(raw: Partial<Database>): Database {
     taskEstimateRevisions: raw.taskEstimateRevisions ?? [],
     deletedTasks: raw.deletedTasks ?? [],
     vcsSettings: normalizeVcsSettings(raw.vcsSettings),
+    vcsTokenSecrets: normalizeVcsTokenSecrets(raw.vcsTokenSecrets),
     declarations: raw.declarations ?? [],
   };
 }
@@ -521,6 +527,7 @@ async function loadDatabaseFromDisk(): Promise<Database> {
       taskEstimateRevisions: [],
       deletedTasks: [],
       vcsSettings: defaultVcsSettings(),
+      vcsTokenSecrets: {},
       declarations: [],
     };
 
@@ -5281,6 +5288,11 @@ export async function getVcsSettings(): Promise<VcsAdminSettings> {
   return normalizeVcsSettings(db.vcsSettings);
 }
 
+export async function readVcsTokenSecrets(): Promise<VcsTokenSecrets> {
+  const db = await readDatabase();
+  return normalizeVcsTokenSecrets(db.vcsTokenSecrets);
+}
+
 export async function updateVcsSettings(
   settings: VcsAdminSettings,
   actor: AuditActor,
@@ -5298,6 +5310,44 @@ export async function updateVcsSettings(
       },
     });
     return db.vcsSettings;
+  });
+}
+
+export async function writeVcsTokenSecret(
+  provider: VcsProvider,
+  secret: EncryptedSecret,
+  actor: AuditActor,
+  hint: string | null,
+): Promise<void> {
+  await mutateDatabase((db) => {
+    db.vcsTokenSecrets = {
+      ...normalizeVcsTokenSecrets(db.vcsTokenSecrets),
+      [provider]: secret,
+    };
+    appendAudit(db, {
+      action: "vcs.token_set",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: { provider, action: "set", hint },
+    });
+  });
+}
+
+export async function clearVcsTokenSecret(
+  provider: VcsProvider,
+  actor: AuditActor,
+  hint: string | null,
+): Promise<void> {
+  await mutateDatabase((db) => {
+    const current = { ...normalizeVcsTokenSecrets(db.vcsTokenSecrets) };
+    delete current[provider];
+    db.vcsTokenSecrets = current;
+    appendAudit(db, {
+      action: "vcs.token_cleared",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: { provider, action: "clear", hint },
+    });
   });
 }
 

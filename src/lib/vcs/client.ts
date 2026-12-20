@@ -6,7 +6,7 @@ import {
   githubWebBaseFromApi,
   normalizeInstanceUrl,
 } from "@/lib/vcs/urls";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 
 export interface VcsIdentity {
   username: string;
@@ -73,14 +73,14 @@ async function readJson<T>(response: Response): Promise<T> {
   }
 }
 
-function requireToken(provider: VcsProvider): string {
-  const token = getVcsToken(provider);
+async function requireToken(provider: VcsProvider): Promise<string> {
+  const token = await getVcsToken(provider);
   if (!token) {
     throw new VcsClientError(
       409,
       provider === "gitlab"
-        ? "Jeton GitLab non configuré (GITLAB_DEV_TOKEN)."
-        : "Jeton GitHub non configuré (GITHUB_DEV_TOKEN).",
+        ? "Jeton GitLab non configuré."
+        : "Jeton GitHub non configuré.",
     );
   }
   return token;
@@ -90,7 +90,7 @@ export async function testVcsConnection(
   provider: VcsProvider,
   instanceUrl: string,
 ): Promise<VcsIdentity> {
-  const token = requireToken(provider);
+  const token = await requireToken(provider);
   if (provider === "gitlab") {
     const base = normalizeInstanceUrl(instanceUrl);
     const response = await vcsFetch(`${base}/api/v4/user`, {
@@ -122,7 +122,7 @@ export async function lookupNamespace(
   instanceUrl: string,
   namespace: string,
 ): Promise<{ exists: boolean; id?: string | number; confirmed: boolean }> {
-  const token = getVcsToken(provider);
+  const token = await getVcsToken(provider);
   if (!token) return { exists: true, confirmed: false };
 
   if (provider === "gitlab") {
@@ -175,7 +175,7 @@ export async function getRemoteRepo(
   namespace: string,
   repoName: string,
 ): Promise<VcsRepoInfo> {
-  const token = requireToken(provider);
+  const token = await requireToken(provider);
   if (provider === "gitlab") {
     const base = normalizeInstanceUrl(instanceUrl);
     const path = encodeGitlabPath(`${namespace}/${repoName}`);
@@ -235,7 +235,7 @@ export async function createRemoteRepo(input: {
   visibility: VcsVisibility;
   namespaceId?: string | number;
 }): Promise<VcsRepoInfo> {
-  const token = requireToken(input.provider);
+  const token = await requireToken(input.provider);
   if (input.provider === "gitlab") {
     const base = normalizeInstanceUrl(input.instanceUrl);
     const body: Record<string, unknown> = {
@@ -355,7 +355,7 @@ export async function commitRepoFiles(input: {
   message: string;
   files: VcsFileCommit[];
 }): Promise<string> {
-  const token = requireToken(input.provider);
+  const token = await requireToken(input.provider);
   if (input.provider === "gitlab") {
     const projectId = input.repoId ?? encodeGitlabPath(`${input.namespace}/${input.repoName}`);
     const actions = [];

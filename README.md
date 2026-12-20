@@ -153,7 +153,9 @@ docs/                    # Cahier des charges
 - Développement logiciel : fiche de déclaration de projet (`/projets/declaration`), choix GitLab ou
   GitHub, environnement par défaut dans Paramètres › Administration, génération du mandat
   d'initialisation HERMES et dépôt du document dans `docs/hermes/` du dépôt. Les jetons
-  `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` restent dans l'environnement (voir `.env.example`).
+  GitLab / GitHub se saisissent dans Paramètres › Administration (stockés chiffrés) ; à
+  défaut, `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` restent lus dans l'environnement
+  (voir `.env.example`).
 
 ## Documentation
 

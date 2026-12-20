@@ -55,7 +55,7 @@ export interface VcsGithubDefaults {
   allowOtherOrgs: boolean;
 }
 
-/** Réglages d'administration GitLab / GitHub (sans jetons : ceux-ci restent en variables d'environnement). */
+/** Réglages d'administration GitLab / GitHub (sans jetons en clair). */
 export interface VcsAdminSettings {
   defaultProvider: VcsProvider;
   gitlab: VcsGitlabDefaults;
@@ -66,11 +66,26 @@ export interface VcsAdminSettings {
   autoCreateOnValidation: boolean;
 }
 
+export type VcsTokenSource = "admin" | "env" | "none";
+
+/** État d'un jeton VCS exposé à l'administration : jamais le secret. */
 export interface VcsTokenStatus {
   configured: boolean;
   /** Quatre derniers caractères uniquement, jamais le jeton complet. */
-  last4?: string;
+  hint: string | null;
+  source: VcsTokenSource;
 }
+
+/** Secret chiffré AES-256-GCM, seul format autorisé en base JSON. */
+export interface EncryptedSecret {
+  v: 1;
+  alg: "aes-256-gcm";
+  iv: string;
+  tag: string;
+  data: string;
+}
+
+export type VcsTokenSecrets = Partial<Record<VcsProvider, EncryptedSecret>>;
 
 /** Fiche de déclaration de projet (champs PROJECTOR + rubriques du mandat d'initialisation HERMES). */
 export interface ProjectDeclaration {

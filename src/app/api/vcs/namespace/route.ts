@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { hasPermission, PERMISSIONS } from "@/lib/auth/permissions";
 import { getVcsSettings } from "@/lib/db/store";
 import { lookupNamespace } from "@/lib/vcs/client";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 import { assertNamespace, normalizeInstanceUrl, VcsValidationError } from "@/lib/vcs/urls";
 import type { VcsProvider } from "@/types";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
         (provider === "gitlab" ? settings.gitlab.instanceUrl : settings.github.apiBase),
     );
     const namespace = assertNamespace(provider, body.namespace ?? "");
-    if (!getVcsToken(provider)) {
+    if (!(await getVcsToken(provider))) {
       return NextResponse.json({ exists: true, confirmed: false, status: "a_confirmer" });
     }
     const lookup = await lookupNamespace(provider, instanceUrl, namespace);

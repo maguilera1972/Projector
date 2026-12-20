@@ -19,6 +19,8 @@ export type AuditAction =
   | "declaration.validated"
   | "declaration.document_generated"
   | "vcs.settings_changed"
+  | "vcs.token_set"
+  | "vcs.token_cleared"
   | "vcs.repo_created"
   | "vcs.repo_linked"
   | "vcs.document_deposited"

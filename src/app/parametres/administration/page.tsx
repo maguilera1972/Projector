@@ -26,7 +26,7 @@ import {
   listPlatformAuditLog,
   getVcsSettings,
 } from "@/lib/db/store";
-import { adminVcsView } from "@/lib/vcs/settings";
+import { adminVcsView } from "@/lib/vcs/tokens";
 import { getSessionUser } from "@/lib/auth/session";
 import { ALL_PERMISSIONS, hasPermission, isUserActive, PERMISSIONS } from "@/lib/auth/permissions";
 import {
@@ -72,7 +72,7 @@ export default async function AdministrationPage() {
   const mailSender = getMailSender();
   const entraSettings = isAdmin ? await getEntraSettings() : null;
   const platformAudit = isAdmin ? await listPlatformAuditLog(40) : [];
-  const vcsSettings = isAdmin ? adminVcsView(await getVcsSettings()) : null;
+  const vcsSettings = isAdmin ? await adminVcsView(await getVcsSettings()) : null;
 
   const deletionBlockers = isAdmin
     ? Object.fromEntries(

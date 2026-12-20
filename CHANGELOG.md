@@ -12,14 +12,20 @@ Les nouvelles entrées s'ajoutent **en haut**, juste sous ce paragraphe.
 ### Ajouté
 
 - Projets de développement logiciel : à la création ou via la fiche de déclaration (`/projets/declaration`), choix GitLab ou GitHub, instance (domaine HTTPS, jamais une IP), namespace, nom de dépôt et visibilité (privé par défaut).
-- Paramètres › Administration : environnement GitLab / GitHub par défaut, tests de connexion, jetons lus uniquement depuis `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` (état configuré / non configuré, jamais le secret).
+- Paramètres › Administration : environnement GitLab / GitHub par défaut et tests de connexion (état configuré / non configuré, jamais le secret).
+- Paramètres › Administration : champs de saisie des jetons GitLab et GitHub (mot de passe), remplacement par une valeur non vide, conservation si le champ est vide, et action « Effacer le jeton » avec confirmation.
 - Fiche de déclaration de projet (brouillon / soumis / validé) générant le mandat d'initialisation HERMES 5.1 (Word, aperçu, PDF) dans le dossier Initialisation.
 - Création ou liaison du dépôt, dépôt idempotent du mandat dans `docs/hermes/` ; sans jeton, le projet et le document sont conservés avec un message clair.
 - Libellés en français, anglais, italien, espagnol et allemand ; journal d'audit des déclarations et des dépôts.
 
+### Modifié
+
+- Les jetons saisis en administration priment sur `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` ; l'interface indique la source active (administration, environnement ou aucune). « Tester la connexion » utilise le jeton effectif et n'affiche que l'identité authentifiée.
+
 ### Sécurité
 
-- Les jetons VCS ne sont ni stockés dans la base JSON, ni renvoyés au navigateur, ni journalisés ; les invités externes n'accèdent pas aux réglages GitLab / GitHub.
+- Les jetons VCS ne sont jamais renvoyés au navigateur ni journalisés ; les invités externes et les non-administrateurs n'accèdent pas aux réglages GitLab / GitHub.
+- Les jetons saisis en administration sont chiffrés au repos (AES-256-GCM, clé dérivée de `PROJECTOR_SECRET`) ; l'API admin ne renvoie que `configured`, les 4 derniers caractères et la source. Journal d'audit à l'enregistrement ou à l'effacement, sans la valeur du jeton.
 
 ## 2026-11-02
 

@@ -7,7 +7,7 @@ import type {
 } from "@/types";
 import { isPlatformAdmin } from "@/lib/hermes/project-roles";
 import { lookupNamespace } from "@/lib/vcs/client";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 import {
   assertNamespace,
   assertRepoSlug,
@@ -93,7 +93,7 @@ export async function resolveDeclaredVcsLocation(input: {
   );
 
   let namespaceConfirmed = false;
-  if (getVcsToken(provider)) {
+  if (await getVcsToken(provider)) {
     const lookup = await lookupNamespace(provider, instanceUrl, namespace);
     if (lookup.confirmed && !lookup.exists) {
       throw new VcsValidationError("namespaceMissing", "Le namespace indiqué est introuvable sur l'instance.");

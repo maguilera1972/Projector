@@ -1,9 +1,5 @@
-import type {
-  VcsAdminSettings,
-  VcsProvider,
-  VcsTokenStatus,
-} from "@/types";
-import { githubWebBaseFromApi, normalizeInstanceUrl } from "@/lib/vcs/urls";
+import type { VcsAdminSettings } from "@/types";
+import { normalizeInstanceUrl } from "@/lib/vcs/urls";
 
 export const DEFAULT_GITLAB_INSTANCE = "https://gitlab.aguilera.ch";
 export const DEFAULT_GITHUB_API = "https://api.github.com";
@@ -53,45 +49,6 @@ export function normalizeVcsSettings(raw: Partial<VcsAdminSettings> | undefined)
     allowOverrides: raw.allowOverrides !== false,
     allowPmCreateRepo: Boolean(raw.allowPmCreateRepo),
     autoCreateOnValidation: Boolean(raw.autoCreateOnValidation),
-  };
-}
-
-function tokenFromEnv(name: string): string | undefined {
-  const value = process.env[name]?.trim();
-  return value ? value : undefined;
-}
-
-export function getVcsToken(provider: VcsProvider): string | undefined {
-  return provider === "gitlab"
-    ? tokenFromEnv("GITLAB_DEV_TOKEN")
-    : tokenFromEnv("GITHUB_DEV_TOKEN");
-}
-
-export function getVcsTokenStatus(provider: VcsProvider): VcsTokenStatus {
-  const token = getVcsToken(provider);
-  if (!token) return { configured: false };
-  return { configured: true, last4: token.slice(-4) };
-}
-
-export function publicVcsDefaults(settings: VcsAdminSettings) {
-  return {
-    ...settings,
-    githubWebBase: githubWebBaseFromApi(settings.github.apiBase),
-    tokens: {
-      gitlab: { configured: Boolean(getVcsToken("gitlab")) },
-      github: { configured: Boolean(getVcsToken("github")) },
-    },
-  };
-}
-
-export function adminVcsView(settings: VcsAdminSettings) {
-  return {
-    ...settings,
-    githubWebBase: githubWebBaseFromApi(settings.github.apiBase),
-    tokens: {
-      gitlab: getVcsTokenStatus("gitlab"),
-      github: getVcsTokenStatus("github"),
-    },
   };
 }
 

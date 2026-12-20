@@ -16,22 +16,35 @@ const inputClass =
 export function AdminVcsPanel({ initial }: { initial: AdminVcsSettings }) {
   const { t } = useI18n();
   const [settings, setSettings] = useState(initial);
+  const [gitlabToken, setGitlabToken] = useState("");
+  const [githubToken, setGithubToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   function tokenLabel(status: VcsTokenStatus) {
     if (!status.configured) return t("vcs.tokenMissing");
-    return status.last4 ? t("vcs.tokenConfiguredLast4", { last4: status.last4 }) : t("vcs.tokenConfigured");
+    return status.hint ? t("vcs.tokenConfiguredHint", { hint: status.hint }) : t("vcs.tokenConfigured");
+  }
+
+  function sourceLabel(status: VcsTokenStatus) {
+    if (status.source === "admin") return t("vcs.tokenSourceAdmin");
+    if (status.source === "env") return t("vcs.tokenSourceEnv");
+    return t("vcs.tokenSourceNone");
   }
 
   async function save() {
     setBusy(true);
     setFeedback(null);
     try {
+      const { tokens: _tokens, githubWebBase: _web, ...payload } = settings;
       const response = await fetch("/api/admin/vcs", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          ...payload,
+          gitlabToken: gitlabToken.trim() || undefined,
+          githubToken: githubToken.trim() || undefined,
+        }),
       });
       const data = (await response.json()) as { settings?: AdminVcsSettings; error?: string };
       if (!response.ok) {
@@ -39,7 +52,35 @@ export function AdminVcsPanel({ initial }: { initial: AdminVcsSettings }) {
         return;
       }
       if (data.settings) setSettings(data.settings);
+      setGitlabToken("");
+      setGithubToken("");
       setFeedback({ ok: true, text: t("vcs.saved") });
+    } catch {
+      setFeedback({ ok: false, text: t("common.networkError") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearToken(provider: VcsProvider) {
+    if (!window.confirm(t("vcs.clearTokenConfirm"))) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const response = await fetch("/api/admin/vcs/token", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
+      });
+      const data = (await response.json()) as { settings?: AdminVcsSettings; error?: string };
+      if (!response.ok) {
+        setFeedback({ ok: false, text: data.error ?? t("common.unknownError") });
+        return;
+      }
+      if (data.settings) setSettings(data.settings);
+      if (provider === "gitlab") setGitlabToken("");
+      else setGithubToken("");
+      setFeedback({ ok: true, text: t("vcs.tokenCleared") });
     } catch {
       setFeedback({ ok: false, text: t("common.networkError") });
     } finally {
@@ -70,6 +111,48 @@ export function AdminVcsPanel({ initial }: { initial: AdminVcsSettings }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function tokenFields(
+    provider: VcsProvider,
+    status: VcsTokenStatus,
+    value: string,
+    onChange: (next: string) => void,
+  ) {
+    return (
+      <div className="mt-3 space-y-2">
+        <p className="text-xs text-brand-muted">{tokenLabel(status)}</p>
+        <p className="text-xs text-brand-muted">{sourceLabel(status)}</p>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">
+            {provider === "gitlab" ? t("vcs.tokenGitlab") : t("vcs.tokenGithub")}
+          </span>
+          <input
+            className={inputClass}
+            type="password"
+            autoComplete="new-password"
+            spellCheck={false}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={t("vcs.tokenPlaceholder")}
+          />
+        </label>
+        <p className="text-xs text-brand-muted">{t("vcs.tokenKeepHint")}</p>
+        <p className="text-xs text-brand-muted">
+          {provider === "gitlab" ? t("vcs.tokenEnvGitlab") : t("vcs.tokenEnvGithub")}
+        </p>
+        {status.source === "admin" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void clearToken(provider)}
+            className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            {t("vcs.clearToken")}
+          </button>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -133,8 +216,7 @@ export function AdminVcsPanel({ initial }: { initial: AdminVcsSettings }) {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border border-slate-100 p-4">
           <h3 className="font-semibold text-slate-900">GitLab</h3>
-          <p className="mt-1 text-xs text-brand-muted">{tokenLabel(settings.tokens.gitlab)}</p>
-          <p className="mt-1 text-xs text-brand-muted">{t("vcs.tokenEnvGitlab")}</p>
+          {tokenFields("gitlab", settings.tokens.gitlab, gitlabToken, setGitlabToken)}
           <label className="mt-3 block text-sm">
             <span className="mb-1.5 block font-medium">{t("vcs.gitlabInstance")}</span>
             <input
@@ -193,8 +275,7 @@ export function AdminVcsPanel({ initial }: { initial: AdminVcsSettings }) {
 
         <div className="rounded-lg border border-slate-100 p-4">
           <h3 className="font-semibold text-slate-900">GitHub</h3>
-          <p className="mt-1 text-xs text-brand-muted">{tokenLabel(settings.tokens.github)}</p>
-          <p className="mt-1 text-xs text-brand-muted">{t("vcs.tokenEnvGithub")}</p>
+          {tokenFields("github", settings.tokens.github, githubToken, setGithubToken)}
           <label className="mt-3 block text-sm">
             <span className="mb-1.5 block font-medium">{t("vcs.githubApi")}</span>
             <input

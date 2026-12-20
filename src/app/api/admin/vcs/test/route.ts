@@ -1,16 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/hermes/project-roles";
 import { getVcsSettings } from "@/lib/db/store";
+import { requireVcsAdmin } from "@/lib/vcs/admin-auth";
 import { testVcsConnection, VcsClientError } from "@/lib/vcs/client";
 import type { VcsProvider } from "@/types";
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
-  if (!isPlatformAdmin(user) || user.role === "guest") {
-    return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
-  }
+  const guard = await requireVcsAdmin();
+  if (guard.error) return guard.error;
 
   const body = (await request.json().catch(() => ({}))) as { provider?: VcsProvider };
   const provider = body.provider === "github" ? "github" : "gitlab";

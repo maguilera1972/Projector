@@ -7,7 +7,7 @@ import {
   lookupNamespace,
   VcsClientError,
 } from "@/lib/vcs/client";
-import { getVcsToken } from "@/lib/vcs/settings";
+import { getVcsToken } from "@/lib/vcs/tokens";
 import { buildCloneUrl, buildWebUrl } from "@/lib/vcs/urls";
 import type { GeneratedDocument, Project, ProjectVcsLocation } from "@/types";
 
@@ -25,8 +25,8 @@ Ne pas y placer de secrets, jetons ou fichiers d'environnement.
 
 export function tokenMissingMessage(provider: ProjectVcsLocation["provider"]): string {
   return provider === "gitlab"
-    ? "La création du dépôt nécessite que l'administrateur configure GITLAB_DEV_TOKEN."
-    : "La création du dépôt nécessite que l'administrateur configure GITHUB_DEV_TOKEN.";
+    ? "La création du dépôt nécessite qu'un administrateur configure le jeton GitLab."
+    : "La création du dépôt nécessite qu'un administrateur configure le jeton GitHub.";
 }
 
 export async function ensureProjectRepository(
@@ -37,7 +37,7 @@ export async function ensureProjectRepository(
   if (!project.softwareDevelopment || !vcs) {
     throw new Error("Ce projet n'est pas un projet de développement logiciel.");
   }
-  if (!getVcsToken(vcs.provider)) {
+  if (!(await getVcsToken(vcs.provider))) {
     throw new VcsClientError(409, tokenMissingMessage(vcs.provider));
   }
 
@@ -87,7 +87,7 @@ export async function depositDeclarationDocuments(input: {
 }): Promise<{ sha: string; vcs: ProjectVcsLocation }> {
   const vcs = input.project.vcs;
   if (!vcs) throw new Error("Aucun emplacement Git déclaré.");
-  if (!getVcsToken(vcs.provider)) {
+  if (!(await getVcsToken(vcs.provider))) {
     throw new VcsClientError(409, tokenMissingMessage(vcs.provider));
   }
 
