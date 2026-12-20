@@ -22,7 +22,10 @@ import {
   listProjectDocumentsByProject,
   listGeneratedDocumentsByProject,
   listUsers,
+  getVcsSettings,
 } from "@/lib/db/store";
+import { canCreateOrLinkRepo, canEditProjectVcs } from "@/lib/vcs/access";
+import { publicVcsDefaults } from "@/lib/vcs/settings";
 import {
   canUserActAsChefDeProjet,
   canUserActAsMandant,
@@ -43,6 +46,7 @@ import { getPhasesForApproach } from "@/lib/hermes/phases";
 import { isTimeManager } from "@/lib/time-tracking/access";
 import { buildTaskTimeIndex, loadProjectTimeAnalysis } from "@/lib/time-tracking/service";
 import { ProjectDocumentsExplorer } from "@/components/project/project-documents-explorer";
+import { ProjectVcsPanel } from "@/components/project/project-vcs-panel";
 import { loadProjectDocumentsExplorer } from "@/lib/documents/explorer-data";
 import { getRequestTranslator } from "@/lib/i18n/server";
 import { normalizeLocale, toIntlLocale } from "@/lib/i18n/config";
@@ -133,6 +137,10 @@ export default async function ProjectDetailPage({
   const canChangeLanguage =
     canSubmitPhase || user.role === "admin";
   const canManageTime = isTimeManager(user, project, portfolio);
+  const vcsSettings = await getVcsSettings();
+  const vcsDefaults = user.role === "guest" ? null : publicVcsDefaults(vcsSettings);
+  const canEditVcs = canEditProjectVcs(user, project, portfolio);
+  const canCreateRepo = canCreateOrLinkRepo(user, project, vcsSettings, portfolio);
   const canSeeTimeAnalysis =
     canManageTime ||
     (user.role !== "guest" && hasPermission(user, PERMISSIONS.REPORTS_READ));
@@ -354,6 +362,15 @@ export default async function ProjectDetailPage({
                 </div>
               </dl>
             </section>
+
+            {user.role !== "guest" && (
+              <ProjectVcsPanel
+                project={project}
+                canEdit={canEditVcs}
+                canCreateRepo={canCreateRepo}
+                defaults={vcsDefaults}
+              />
+            )}
 
             <TeamsWorkspacePanel
               projectId={project.id}

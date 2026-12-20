@@ -13,7 +13,17 @@ export type AuditAction =
   | "time.updated"
   | "time.deleted"
   | "task.estimate_changed"
-  | "project.dates_changed";
+  | "project.dates_changed"
+  | "declaration.saved"
+  | "declaration.submitted"
+  | "declaration.validated"
+  | "declaration.document_generated"
+  | "vcs.settings_changed"
+  | "vcs.repo_created"
+  | "vcs.repo_linked"
+  | "vcs.document_deposited"
+  | "vcs.repo_error"
+  | "project.software_updated";
 
 /** Actions du suivi du temps et des charges : volumineuses, exclues des extraits d'audit de phase. */
 export function isTimeAuditAction(action: string): boolean {

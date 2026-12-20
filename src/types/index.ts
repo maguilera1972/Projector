@@ -12,6 +12,144 @@ export const brand = {
 
 export type HermesApproach = "classic" | "agile";
 
+export type VcsProvider = "gitlab" | "github";
+
+export type VcsVisibility = "private" | "public";
+
+export type VcsRepoStatus = "a_confirmer" | "cree" | "lie" | "erreur";
+
+export type DeclarationStatus = "brouillon" | "soumis" | "valide";
+
+/** Emplacement Git déclaré pour un projet de développement logiciel. */
+export interface ProjectVcsLocation {
+  provider: VcsProvider;
+  /** URL HTTPS de l'instance (domaine, jamais une adresse IP). */
+  instanceUrl: string;
+  /** Groupe / sous-groupe GitLab, ou organisation / utilisateur GitHub. */
+  namespace: string;
+  repoName: string;
+  visibility: VcsVisibility;
+  /** Lier un dépôt existant plutôt que d'en créer un. */
+  linkExisting?: boolean;
+  /** true si le namespace a été confirmé par l'API ; false = « à confirmer ». */
+  namespaceConfirmed: boolean;
+  cloneUrl?: string;
+  webUrl?: string;
+  lastCommitSha?: string;
+  lastCommitAt?: string;
+  repoStatus?: VcsRepoStatus;
+  repoError?: string;
+}
+
+export interface VcsGitlabDefaults {
+  instanceUrl: string;
+  defaultGroup: string;
+  defaultVisibility: VcsVisibility;
+  allowOtherGroups: boolean;
+}
+
+export interface VcsGithubDefaults {
+  apiBase: string;
+  defaultOrg: string;
+  defaultVisibility: VcsVisibility;
+  allowOtherOrgs: boolean;
+}
+
+/** Réglages d'administration GitLab / GitHub (sans jetons : ceux-ci restent en variables d'environnement). */
+export interface VcsAdminSettings {
+  defaultProvider: VcsProvider;
+  gitlab: VcsGitlabDefaults;
+  github: VcsGithubDefaults;
+  allowPublicRepos: boolean;
+  allowOverrides: boolean;
+  allowPmCreateRepo: boolean;
+  autoCreateOnValidation: boolean;
+}
+
+export interface VcsTokenStatus {
+  configured: boolean;
+  /** Quatre derniers caractères uniquement, jamais le jeton complet. */
+  last4?: string;
+}
+
+/** Fiche de déclaration de projet (champs PROJECTOR + rubriques du mandat d'initialisation HERMES). */
+export interface ProjectDeclaration {
+  id: string;
+  projectId?: string;
+  status: DeclarationStatus;
+  projectName: string;
+  shortDescription: string;
+  requester: string;
+  mandantUserId?: string;
+  chefDeProjetId: string;
+  scenarioId: string;
+  approach: HermesApproach;
+  portfolioId?: string;
+  startDate: string;
+  endDate: string;
+  budget?: number;
+  budgetHours?: number;
+  documentLocale?: DocumentLocale;
+  /** Contexte — Raison de l'initialisation du projet (gabarit HERMES). */
+  context: string;
+  /** Objectifs de la phase d'initialisation (gabarit HERMES). */
+  objectives: string;
+  /** Conditions-cadres (gabarit HERMES). */
+  constraints: string;
+  /** Besoins en ressources (gabarit HERMES). */
+  resourceNeeds: string;
+  /** Délais (gabarit HERMES). */
+  deadlines: string;
+  /** Risques (gabarit HERMES). */
+  risks: string;
+  /** Champ PROJECTOR : périmètre. */
+  scope: string;
+  /** Champ PROJECTOR : exclusions. */
+  exclusions: string;
+  /** Champ PROJECTOR : parties prenantes. */
+  stakeholders: string;
+  /** Champ PROJECTOR : bénéfices attendus. */
+  expectedBenefits: string;
+  softwareDevelopment: boolean;
+  vcs?: ProjectVcsLocation;
+  documentId?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  submittedAt?: string;
+  submittedBy?: string;
+  validatedAt?: string;
+  validatedBy?: string;
+}
+
+export interface SaveDeclarationInput {
+  projectName: string;
+  shortDescription: string;
+  requester?: string;
+  mandantUserId?: string;
+  chefDeProjetId: string;
+  scenarioId: string;
+  approach: HermesApproach;
+  portfolioId?: string;
+  startDate: string;
+  endDate: string;
+  budget?: number;
+  budgetHours?: number;
+  documentLocale?: DocumentLocale;
+  context: string;
+  objectives: string;
+  constraints: string;
+  resourceNeeds: string;
+  deadlines: string;
+  risks: string;
+  scope: string;
+  exclusions: string;
+  stakeholders: string;
+  expectedBenefits: string;
+  softwareDevelopment: boolean;
+  vcs?: Partial<ProjectVcsLocation>;
+}
+
 export type HermesPhaseId =
   | "initialisation"
   | "conception"
@@ -81,6 +219,10 @@ export interface Project {
   documentLocale?: DocumentLocale;
   /** Espace Microsoft Teams du projet (équipe ou canal), s'il a été créé. */
   teams?: import("./integrations").ProjectTeamsWorkspace;
+  /** Projet de développement logiciel (dépôt GitLab ou GitHub). */
+  softwareDevelopment?: boolean;
+  vcs?: ProjectVcsLocation;
+  declarationId?: string;
 }
 
 /** Langue d'un projet : libellés HERMES et documents générés. */
@@ -93,6 +235,8 @@ export interface GeneratedDocument {
   outcomeKey: string;
   phase: HermesPhaseId;
   validationId: string;
+  /** Origine du document : quality gate de phase, ou fiche de déclaration. */
+  kind?: "phase" | "declaration";
   locale: DocumentLocale;
   version: number;
   title: string;
@@ -434,6 +578,9 @@ export interface CreateProjectInput {
   budget?: number;
   budgetHours?: number;
   documentLocale?: DocumentLocale;
+  softwareDevelopment?: boolean;
+  vcs?: ProjectVcsLocation;
+  declarationId?: string;
 }
 
 export type QualityGateCheckStatus = "ok" | "pending" | "blocked";

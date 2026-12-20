@@ -85,6 +85,7 @@ export interface GenerateDocxInput {
     documentStatus?: string;
     contexteOverride?: string;
     descriptionOverride?: string;
+    sectionOverrides?: Record<string, string>;
   };
 }
 
@@ -173,6 +174,9 @@ const DOCX_MAX_BYTES = 25 * 1024 * 1024;
 
 /** Ne pas écraser un Word importé manuellement lors d'une régénération automatique. */
 export function shouldAutoRegenerateDocx(document: GeneratedDocument): boolean {
+  if (document.kind === "declaration" || document.validationId.startsWith("declaration:")) {
+    return false;
+  }
   return document.docxSource !== "uploaded";
 }
 

@@ -150,6 +150,10 @@ docs/                    # Cahier des charges
 - Microsoft Teams & Copilot (facultatif) : notifications dans le flux d'activité Teams, réunions Teams
   de quality gate, espace Teams par projet (canal par phase HERMES), bot PROJECTOR (commandes, cartes
   d'approbation, extension de messagerie), connecteur Microsoft Graph et API / agent Copilot
+- Développement logiciel : fiche de déclaration de projet (`/projets/declaration`), choix GitLab ou
+  GitHub, environnement par défaut dans Paramètres › Administration, génération du mandat
+  d'initialisation HERMES et dépôt du document dans `docs/hermes/` du dépôt. Les jetons
+  `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` restent dans l'environnement (voir `.env.example`).
 
 ## Documentation
 

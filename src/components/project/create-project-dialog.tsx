@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,15 @@ export function CreateProjectDialog({
     budget: "",
     budgetHours: "",
     documentLocale: locale as Locale,
+    softwareDevelopment: false,
+    provider: "gitlab" as "gitlab" | "github",
+    instanceUrl: "",
+    namespace: "",
+    repoName: "",
+    visibility: "private" as "private" | "public",
+    linkExisting: false,
   });
+  const [allowPublic, setAllowPublic] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +113,26 @@ export function CreateProjectDialog({
       })
       .catch(() => setStakeholders([]));
 
+    fetch("/api/vcs/defaults")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { defaults?: { defaultProvider: "gitlab" | "github"; allowPublicRepos: boolean; gitlab: { instanceUrl: string; defaultGroup: string }; github: { apiBase: string; defaultOrg: string } } } | null) => {
+        if (!data?.defaults) return;
+        setAllowPublic(Boolean(data.defaults.allowPublicRepos));
+        setForm((current) => ({
+          ...current,
+          provider: data.defaults!.defaultProvider,
+          instanceUrl:
+            data.defaults!.defaultProvider === "github"
+              ? data.defaults!.github.apiBase
+              : data.defaults!.gitlab.instanceUrl,
+          namespace:
+            data.defaults!.defaultProvider === "github"
+              ? data.defaults!.github.defaultOrg
+              : data.defaults!.gitlab.defaultGroup,
+        }));
+      })
+      .catch(() => undefined);
+
     fetch("/api/integrations/status")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { usable?: { workspaces?: boolean } } | null) => {
@@ -147,6 +176,17 @@ export function CreateProjectDialog({
           budget: form.budget ? Number(form.budget) : undefined,
           budgetHours: form.budgetHours ? Number(form.budgetHours) : undefined,
           documentLocale: form.documentLocale,
+          softwareDevelopment: form.softwareDevelopment,
+          vcs: form.softwareDevelopment
+            ? {
+                provider: form.provider,
+                instanceUrl: form.instanceUrl,
+                namespace: form.namespace,
+                repoName: form.repoName,
+                visibility: form.visibility,
+                linkExisting: form.linkExisting,
+              }
+            : undefined,
         }),
       });
 
@@ -529,6 +569,68 @@ export function CreateProjectDialog({
               <p className="mt-1 text-xs font-medium text-brand-indigo">{uploadProgress}</p>
             )}
           </div>
+
+          <p className="text-sm">
+            <Link href="/projets/declaration" className="text-brand-indigo hover:underline" onClick={onClose}>
+              {t("projectForm.declarationLink")}
+            </Link>
+          </p>
+
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={form.softwareDevelopment}
+              onChange={(e) => setForm({ ...form, softwareDevelopment: e.target.checked })}
+              className="mt-0.5"
+            />
+            <span className="font-medium text-slate-700">{t("projectForm.software")}</span>
+          </label>
+          {form.softwareDevelopment && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                value={form.provider}
+                onChange={(e) => setForm({ ...form, provider: e.target.value as "gitlab" | "github" })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              >
+                <option value="gitlab">GitLab</option>
+                <option value="github">GitHub</option>
+              </select>
+              <input
+                value={form.instanceUrl}
+                onChange={(e) => setForm({ ...form, instanceUrl: e.target.value })}
+                placeholder={t("vcs.instanceUrl")}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={form.namespace}
+                onChange={(e) => setForm({ ...form, namespace: e.target.value })}
+                placeholder={t("vcs.namespace")}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={form.repoName}
+                onChange={(e) => setForm({ ...form, repoName: e.target.value })}
+                placeholder={t("vcs.repoName")}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <select
+                value={form.visibility}
+                onChange={(e) => setForm({ ...form, visibility: e.target.value as "private" | "public" })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              >
+                <option value="private">{t("vcs.private")}</option>
+                {allowPublic && <option value="public">{t("vcs.public")}</option>}
+              </select>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={form.linkExisting}
+                  onChange={(e) => setForm({ ...form, linkExisting: e.target.checked })}
+                />
+                {t("vcs.linkExisting")}
+              </label>
+            </div>
+          )}
 
           {teamsAvailable && (
             <label className="flex items-start gap-3 text-sm">

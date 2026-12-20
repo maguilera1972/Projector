@@ -21,6 +21,7 @@ import {
 import { resolveWordTemplateFile } from "@/lib/documents/templates";
 import { getPhaseLabel } from "@/lib/hermes/phases";
 import { formatDate } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
 import type { GeneratedDocument, Project } from "@/types";
 
 interface GeneratedDocumentCardProps {
@@ -252,6 +253,7 @@ export function GeneratedDocumentCard({
   canEdit = false,
 }: GeneratedDocumentCardProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const wordTemplateFile = resolveWordTemplateFile(document);
   const isUploaded = document.docxSource === "uploaded";
@@ -395,7 +397,10 @@ export function GeneratedDocumentCard({
               </>
             )}
           </p>
-          {document.milestone && !editing && (
+            {document.kind === "declaration" && !editing && (
+              <p className="mt-1 text-xs font-medium text-brand-indigo">{t("declaration.documentBadge")}</p>
+            )}
+            {document.milestone && !editing && (
             <p className="mt-1 text-xs text-brand-muted">
               Jalon : {document.milestone}
             </p>

@@ -20,6 +20,10 @@ import {
   replaceGeneratedDocumentDocx,
 } from "@/lib/db/store";
 import { canUserEditProjectDocuments } from "@/lib/hermes/project-roles";
+import {
+  declarationValidationStub,
+  isDeclarationDocument,
+} from "@/lib/documents/declaration-validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -47,7 +51,9 @@ export async function GET(_request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
   }
 
-  const validation = await getPhaseValidationById(document.validationId);
+  const validation =
+    (await getPhaseValidationById(document.validationId)) ??
+    (isDeclarationDocument(document) ? declarationValidationStub(document, project) : null);
   if (!validation) {
     return NextResponse.json(
       { error: "Validation de phase introuvable." },

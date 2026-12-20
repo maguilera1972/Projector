@@ -16,6 +16,10 @@ import {
   renderDocumentPreviewHtml,
   type DocumentPreviewDraft,
 } from "@/lib/documents/word";
+import {
+  declarationValidationStub,
+  isDeclarationDocument,
+} from "@/lib/documents/declaration-validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -32,7 +36,9 @@ async function loadPreviewContext(id: string, user: { name: string }) {
     return { error: NextResponse.json({ error: "Projet introuvable." }, { status: 404 }) };
   }
 
-  const validation = await getPhaseValidationById(document.validationId);
+  const validation =
+    (await getPhaseValidationById(document.validationId)) ??
+    (isDeclarationDocument(document) ? declarationValidationStub(document, project) : null);
   if (!validation) {
     return {
       error: NextResponse.json(
@@ -132,7 +138,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
   const { document, project, validation, tasks, actorName } = ctx;
 
-  if (document.docxSource === "uploaded") {
+  if (document.docxSource === "uploaded" || document.kind === "declaration") {
     const docx = await readGeneratedDocx(document.projectId, document.id);
     if (!docx) {
       return NextResponse.json(

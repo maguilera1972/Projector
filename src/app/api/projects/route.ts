@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { createProject, listProjects } from "@/lib/db/store";
+import { createProject, getVcsSettings, listProjects } from "@/lib/db/store";
 import { getSessionUser } from "@/lib/auth/session";
 import { hasPermission, PERMISSIONS } from "@/lib/auth/permissions";
-import type { CreateProjectInput, HermesApproach } from "@/types";
+import type { CreateProjectInput, HermesApproach, ProjectVcsLocation } from "@/types";
 import { isLocale } from "@/lib/i18n/config";
 import { isValidIsoDate } from "@/lib/time-tracking/rules";
+import { resolveDeclaredVcsLocation } from "@/lib/vcs/resolve";
+import { VcsValidationError } from "@/lib/vcs/urls";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -86,6 +88,25 @@ export async function POST(request: Request) {
       body.approach === "agile" ? "agile" : "classic";
 
     try {
+      const softwareDevelopment = Boolean(body.softwareDevelopment);
+      let vcs: ProjectVcsLocation | undefined;
+      if (softwareDevelopment) {
+        try {
+          vcs = await resolveDeclaredVcsLocation({
+            settings: await getVcsSettings(),
+            user,
+            softwareDevelopment,
+            projectName: body.name,
+            declared: body.vcs,
+          });
+        } catch (error) {
+          if (error instanceof VcsValidationError) {
+            return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
+          }
+          throw error;
+        }
+      }
+
       const project = await createProject(
         {
           name: body.name,
@@ -107,6 +128,8 @@ export async function POST(request: Request) {
               : undefined,
           mandantUserId: body.mandantUserId,
           documentLocale: isLocale(body.documentLocale) ? body.documentLocale : undefined,
+          softwareDevelopment,
+          vcs,
         },
         user.id,
       );

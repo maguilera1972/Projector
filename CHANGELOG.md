@@ -7,6 +7,20 @@ une section par date (`## AAAA-MM-JJ`), puis les rubriques
 
 Les nouvelles entrées s'ajoutent **en haut**, juste sous ce paragraphe.
 
+## 2026-12-20
+
+### Ajouté
+
+- Projets de développement logiciel : à la création ou via la fiche de déclaration (`/projets/declaration`), choix GitLab ou GitHub, instance (domaine HTTPS, jamais une IP), namespace, nom de dépôt et visibilité (privé par défaut).
+- Paramètres › Administration : environnement GitLab / GitHub par défaut, tests de connexion, jetons lus uniquement depuis `GITLAB_DEV_TOKEN` et `GITHUB_DEV_TOKEN` (état configuré / non configuré, jamais le secret).
+- Fiche de déclaration de projet (brouillon / soumis / validé) générant le mandat d'initialisation HERMES 5.1 (Word, aperçu, PDF) dans le dossier Initialisation.
+- Création ou liaison du dépôt, dépôt idempotent du mandat dans `docs/hermes/` ; sans jeton, le projet et le document sont conservés avec un message clair.
+- Libellés en français, anglais, italien, espagnol et allemand ; journal d'audit des déclarations et des dépôts.
+
+### Sécurité
+
+- Les jetons VCS ne sont ni stockés dans la base JSON, ni renvoyés au navigateur, ni journalisés ; les invités externes n'accèdent pas aux réglages GitLab / GitHub.
+
 ## 2026-11-02
 
 ### Ajouté (tâches manuelles)

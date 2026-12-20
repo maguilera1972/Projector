@@ -48,6 +48,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
             {project.documentLocale && project.documentLocale !== locale && (
               <Badge variant="muted">{project.documentLocale.toUpperCase()}</Badge>
             )}
+            {project.softwareDevelopment && (
+              <Badge variant="info">{project.vcs?.provider === "github" ? "GitHub" : "GitLab"}</Badge>
+            )}
           </div>
           <p className="mt-2 line-clamp-2 text-sm text-brand-muted">
             {project.description || "—"}

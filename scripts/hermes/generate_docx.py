@@ -392,6 +392,34 @@ def _inject_after_heading(
     return re.sub(pattern_insert, insert, xml, count=1, flags=re.DOTALL)
 
 
+def _inject_after_exact_heading(xml: str, heading: str, content: str) -> str:
+    """Insère un paragraphe juste après le titre dont le texte est exactement `heading`."""
+    if not content.strip() or not heading:
+        return xml
+    marker = f">{escape(heading)}</w:t>"
+    # Le XML source n'est pas encore échappé pour l'apostrophe typographique.
+    raw_marker = f">{heading}</w:t>"
+    idx = xml.find(raw_marker)
+    if idx < 0:
+        idx = xml.find(marker)
+        used = marker
+    else:
+        used = raw_marker
+    if idx < 0:
+        return xml
+    end = xml.find("</w:p>", idx)
+    if end < 0:
+        return xml
+    end += len("</w:p>")
+    safe = escape(content.strip())
+    insert = (
+        f'<w:p><w:pPr><w:pStyle w:val="Absatz"/>'
+        f'<w:rPr><w:lang w:val="fr-CH"/></w:rPr></w:pPr>'
+        f'<w:r><w:rPr><w:lang w:val="fr-CH"/></w:rPr><w:t>{safe}</w:t></w:r></w:p>'
+    )
+    return xml[:end] + insert + xml[end:]
+
+
 def _inject_after_toc_entry(xml: str, label: str, content: str) -> str:
     """Injecte du contenu après l'entrée « Description » du sommaire HERMES."""
     if not content.strip():
@@ -459,7 +487,7 @@ def _fill_modification_row(xml: str, version: str, date: str, author: str) -> st
     return xml
 
 
-def build_merge_data(payload: dict[str, Any]) -> dict[str, str]:
+def build_merge_data(payload: dict[str, Any]) -> dict[str, Any]:
     project = payload.get("project", {})
     validation = payload.get("validation", {})
     meta = payload.get("meta", {})
@@ -495,6 +523,7 @@ def build_merge_data(payload: dict[str, Any]) -> dict[str, str]:
         "contexte": meta.get("contexteOverride")
         or project.get("description")
         or "",
+        "section_overrides": meta.get("sectionOverrides") or {},
         "budget": budget_str,
         "budget_hours": hours_str,
         "phase_label": meta.get("phaseLabel") or "—",
@@ -508,7 +537,7 @@ def build_merge_data(payload: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def merge_template(word_file: str, merge: dict[str, str]) -> bytes:
+def merge_template(word_file: str, merge: dict[str, Any]) -> bytes:
     template_path = TEMPLATES_DIR / word_file
     if not template_path.exists():
         raise FileNotFoundError(f"Gabarit introuvable : {word_file}")
@@ -559,6 +588,21 @@ def merge_template(word_file: str, merge: dict[str, str]) -> bytes:
 
             xml = _inject_after_heading(xml, "Contexte", merge["contexte"])
             xml = _inject_after_toc_entry(xml, "Description", merge["description"])
+            overrides = merge.get("section_overrides") or {}
+            heading_styles = {
+                "Contexte": "berschrift1",
+                "Objectifs": "berschrift1",
+                "Objectifs de la phase d’initialisation": "berschrift2",
+                "Conditions-cadres": "berschrift2",
+                "Besoins en ressources": "berschrift1",
+                "Délais": "berschrift1",
+                "Risques": "berschrift1",
+            }
+            if isinstance(overrides, dict):
+                for heading, content in overrides.items():
+                    if heading in ("Contexte", "Description") or not str(content).strip():
+                        continue
+                    xml = _inject_after_exact_heading(xml, heading, str(content))
 
         if filename.startswith("word/header"):
             xml = _replace_text_in_xml(

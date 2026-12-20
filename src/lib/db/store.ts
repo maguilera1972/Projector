@@ -106,7 +106,13 @@ import type {
   DeletedTaskRecord,
   CreateManualTaskInput,
   UpdateTaskDefinitionInput,
+  ProjectDeclaration,
+  SaveDeclarationInput,
+  VcsAdminSettings,
+  ProjectVcsLocation,
+  DeclarationStatus,
 } from "@/types";
+import { defaultVcsSettings, normalizeVcsSettings } from "@/lib/vcs/settings";
 import { INTEGRATION_FEATURES } from "@/types";
 import { applyActivityAggregation } from "@/lib/tasks/progress";
 import { validateScheduleDates } from "@/lib/tasks/dates";
@@ -284,6 +290,8 @@ interface Database {
   timeEntries: TimeEntry[];
   taskEstimateRevisions: TaskEstimateRevision[];
   deletedTasks: DeletedTaskRecord[];
+  vcsSettings: VcsAdminSettings;
+  declarations: ProjectDeclaration[];
 }
 
 export function generalFolderId(projectId: string): string {
@@ -456,6 +464,8 @@ function normalizeDatabase(raw: Partial<Database>): Database {
     timeEntries: raw.timeEntries ?? [],
     taskEstimateRevisions: raw.taskEstimateRevisions ?? [],
     deletedTasks: raw.deletedTasks ?? [],
+    vcsSettings: normalizeVcsSettings(raw.vcsSettings),
+    declarations: raw.declarations ?? [],
   };
 }
 
@@ -510,6 +520,8 @@ async function loadDatabaseFromDisk(): Promise<Database> {
       timeEntries: [],
       taskEstimateRevisions: [],
       deletedTasks: [],
+      vcsSettings: defaultVcsSettings(),
+      declarations: [],
     };
 
     await persistDatabaseAtomic(db);
@@ -1260,74 +1272,76 @@ export async function createProject(
   input: CreateProjectInput,
   createdBy: string,
 ): Promise<Project> {
-  const db = await readDatabase();
-
-  if (input.portfolioId) {
-    const portfolio = db.portfolios.find((p) => p.id === input.portfolioId);
-    if (!portfolio || portfolio.status !== "actif") {
-      throw new Error("Portfolio introuvable ou archivé.");
+  return mutateDatabase((db) => {
+    if (input.portfolioId) {
+      const portfolio = db.portfolios.find((p) => p.id === input.portfolioId);
+      if (!portfolio || portfolio.status !== "actif") {
+        throw new Error("Portfolio introuvable ou archivé.");
+      }
     }
-  }
 
-  const scenario = getScenarioById(input.scenarioId);
-  if (!scenario) {
-    throw new Error("Scénario HERMES introuvable.");
-  }
+    const scenario = getScenarioById(input.scenarioId);
+    if (!scenario) {
+      throw new Error("Scénario HERMES introuvable.");
+    }
 
-  const chef = db.users.find(
-    (user) => user.id === input.chefDeProjetId && isUserActive(user),
-  );
-  if (!chef) {
-    throw new Error("Chef de projet introuvable ou inactif.");
-  }
+    const chef = db.users.find(
+      (user) => user.id === input.chefDeProjetId && isUserActive(user),
+    );
+    if (!chef) {
+      throw new Error("Chef de projet introuvable ou inactif.");
+    }
 
-  const projectId = crypto.randomUUID();
-  const tasks = buildTasksFromScenario(
-    projectId,
-    input.scenarioId,
-    input.approach,
-  );
+    const projectId = crypto.randomUUID();
+    const tasks = buildTasksFromScenario(
+      projectId,
+      input.scenarioId,
+      input.approach,
+    );
 
-  const mandantUser = input.mandantUserId
-    ? db.users.find((user) => user.id === input.mandantUserId && isUserActive(user))
-    : undefined;
+    const mandantUser = input.mandantUserId
+      ? db.users.find((user) => user.id === input.mandantUserId && isUserActive(user))
+      : undefined;
 
-  const project: Project = {
-    id: projectId,
-    portfolioId: input.portfolioId || undefined,
-    name: input.name.trim(),
-    description: input.description.trim(),
-    scenarioId: input.scenarioId,
-    approach: input.approach,
-    status: "planifie",
-    currentPhase: "initialisation",
-    progress: 0,
-    startDate: input.startDate,
-    endDate: input.endDate || undefined,
-    chefDeProjet: chef.name,
-    chefDeProjetId: chef.id,
-    mandant: mandantUser?.name ?? input.mandant.trim(),
-    mandantUserId: mandantUser?.id,
-    budget: input.budget,
-    budgetHours: input.budgetHours,
-    budgetStatus: getInitialBudgetStatus(input.budget, input.budgetHours),
-    tasksTotal: tasks.length,
-    tasksCompleted: 0,
-    createdBy,
-    createdAt: new Date().toISOString(),
-    documentLocale: input.documentLocale ?? "fr",
-  };
+    const project: Project = {
+      id: projectId,
+      portfolioId: input.portfolioId || undefined,
+      name: input.name.trim(),
+      description: input.description.trim(),
+      scenarioId: input.scenarioId,
+      approach: input.approach,
+      status: "planifie",
+      currentPhase: "initialisation",
+      progress: 0,
+      startDate: input.startDate,
+      endDate: input.endDate || undefined,
+      chefDeProjet: chef.name,
+      chefDeProjetId: chef.id,
+      mandant: mandantUser?.name ?? input.mandant.trim(),
+      mandantUserId: mandantUser?.id,
+      budget: input.budget,
+      budgetHours: input.budgetHours,
+      budgetStatus: getInitialBudgetStatus(input.budget, input.budgetHours),
+      tasksTotal: tasks.length,
+      tasksCompleted: 0,
+      createdBy,
+      createdAt: new Date().toISOString(),
+      documentLocale: input.documentLocale ?? "fr",
+      softwareDevelopment: Boolean(input.softwareDevelopment),
+      vcs: input.softwareDevelopment ? input.vcs : undefined,
+      declarationId: input.declarationId,
+    };
 
-  db.projects.push(project);
-  db.tasks.push(...tasks);
-  ensureProjectFolders(db.projectFolders, project);
+    db.projects.push(project);
+    db.tasks.push(...tasks);
+    ensureProjectFolders(db.projectFolders, project);
 
-  if (project.budgetStatus === "pending_mandant") {
-    notifyBudgetApprovalRequired(db.notifications, db.users, project);
-  }
+    if (project.budgetStatus === "pending_mandant") {
+      notifyBudgetApprovalRequired(db.notifications, db.users, project);
+    }
 
-  await writeDatabase(db);
-  return project;
+    return project;
+  });
 }
 
 export async function updateProjectLocale(
@@ -1437,6 +1451,9 @@ export async function deleteProject(projectId: string): Promise<boolean> {
       (item) => item.projectId !== projectId,
     );
     db.projectFolders = db.projectFolders.filter(
+      (item) => item.projectId !== projectId,
+    );
+    db.declarations = db.declarations.filter(
       (item) => item.projectId !== projectId,
     );
     db.teamsMeetings = db.teamsMeetings.filter(
@@ -5257,4 +5274,287 @@ export async function listDeletedTasks(projectId?: string): Promise<Task[]> {
   return db.deletedTasks
     .filter((record) => !projectId || record.task.projectId === projectId)
     .map((record) => structuredClone(record.task));
+}
+
+export async function getVcsSettings(): Promise<VcsAdminSettings> {
+  const db = await readDatabase();
+  return normalizeVcsSettings(db.vcsSettings);
+}
+
+export async function updateVcsSettings(
+  settings: VcsAdminSettings,
+  actor: AuditActor,
+): Promise<VcsAdminSettings> {
+  return mutateDatabase((db) => {
+    db.vcsSettings = normalizeVcsSettings(settings);
+    appendAudit(db, {
+      action: "vcs.settings_changed",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: {
+        defaultProvider: db.vcsSettings.defaultProvider,
+        gitlabInstance: db.vcsSettings.gitlab.instanceUrl,
+        githubApi: db.vcsSettings.github.apiBase,
+      },
+    });
+    return db.vcsSettings;
+  });
+}
+
+export async function listDeclarations(): Promise<ProjectDeclaration[]> {
+  const db = await readDatabase();
+  return [...(db.declarations ?? [])].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  );
+}
+
+export async function getDeclarationById(
+  id: string,
+): Promise<ProjectDeclaration | undefined> {
+  const db = await readDatabase();
+  return (db.declarations ?? []).find((item) => item.id === id);
+}
+
+export async function getDeclarationByProjectId(
+  projectId: string,
+): Promise<ProjectDeclaration | undefined> {
+  const db = await readDatabase();
+  return (db.declarations ?? []).find((item) => item.projectId === projectId);
+}
+
+function applyDeclarationFields(
+  target: ProjectDeclaration,
+  input: SaveDeclarationInput,
+  actorId: string,
+): void {
+  target.projectName = input.projectName.trim();
+  target.shortDescription = input.shortDescription.trim();
+  target.requester = (input.requester ?? "").trim();
+  target.mandantUserId = input.mandantUserId;
+  target.chefDeProjetId = input.chefDeProjetId;
+  target.scenarioId = input.scenarioId;
+  target.approach = input.approach;
+  target.portfolioId = input.portfolioId;
+  target.startDate = input.startDate;
+  target.endDate = input.endDate;
+  target.budget = input.budget;
+  target.budgetHours = input.budgetHours;
+  target.documentLocale = input.documentLocale;
+  target.context = input.context.trim();
+  target.objectives = input.objectives.trim();
+  target.constraints = input.constraints.trim();
+  target.resourceNeeds = input.resourceNeeds.trim();
+  target.deadlines = input.deadlines.trim();
+  target.risks = input.risks.trim();
+  target.scope = input.scope.trim();
+  target.exclusions = input.exclusions.trim();
+  target.stakeholders = input.stakeholders.trim();
+  target.expectedBenefits = input.expectedBenefits.trim();
+  target.softwareDevelopment = Boolean(input.softwareDevelopment);
+  target.updatedAt = new Date().toISOString();
+  void actorId;
+}
+
+export async function createDeclaration(
+  input: SaveDeclarationInput,
+  actor: AuditActor,
+  vcs?: ProjectVcsLocation,
+): Promise<ProjectDeclaration> {
+  return mutateDatabase((db) => {
+    const now = new Date().toISOString();
+    const declaration: ProjectDeclaration = {
+      id: crypto.randomUUID(),
+      status: "brouillon",
+      projectName: "",
+      shortDescription: "",
+      requester: "",
+      chefDeProjetId: input.chefDeProjetId,
+      scenarioId: input.scenarioId,
+      approach: input.approach,
+      startDate: input.startDate,
+      endDate: input.endDate,
+      context: "",
+      objectives: "",
+      constraints: "",
+      resourceNeeds: "",
+      deadlines: "",
+      risks: "",
+      scope: "",
+      exclusions: "",
+      stakeholders: "",
+      expectedBenefits: "",
+      softwareDevelopment: false,
+      createdBy: actor.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    applyDeclarationFields(declaration, input, actor.id);
+    declaration.vcs = declaration.softwareDevelopment ? vcs : undefined;
+    db.declarations = db.declarations ?? [];
+    db.declarations.push(declaration);
+    appendAudit(db, {
+      action: "declaration.saved",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: { declarationId: declaration.id, status: declaration.status },
+    });
+    return declaration;
+  });
+}
+
+export async function updateDeclaration(
+  id: string,
+  input: SaveDeclarationInput,
+  actor: AuditActor,
+  vcs?: ProjectVcsLocation,
+): Promise<ProjectDeclaration> {
+  return mutateDatabase((db) => {
+    const declaration = (db.declarations ?? []).find((item) => item.id === id);
+    if (!declaration) throw new Error("Déclaration introuvable.");
+    if (declaration.status === "valide") {
+      throw new Error("Une déclaration validée ne peut plus être modifiée.");
+    }
+    applyDeclarationFields(declaration, input, actor.id);
+    declaration.vcs = declaration.softwareDevelopment ? vcs : undefined;
+    if (declaration.projectId) {
+      const project = db.projects.find((item) => item.id === declaration.projectId);
+      if (project) {
+        project.name = declaration.projectName;
+        project.description = declaration.shortDescription;
+        project.softwareDevelopment = declaration.softwareDevelopment;
+        project.vcs = declaration.vcs;
+        project.startDate = declaration.startDate;
+        project.endDate = declaration.endDate;
+      }
+    }
+    appendAudit(db, {
+      projectId: declaration.projectId,
+      action: "declaration.saved",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: { declarationId: declaration.id, status: declaration.status },
+    });
+    return declaration;
+  });
+}
+
+export async function setDeclarationStatus(
+  id: string,
+  status: DeclarationStatus,
+  actor: AuditActor,
+  projectId?: string,
+): Promise<ProjectDeclaration> {
+  return mutateDatabase((db) => {
+    const declaration = (db.declarations ?? []).find((item) => item.id === id);
+    if (!declaration) throw new Error("Déclaration introuvable.");
+    declaration.status = status;
+    declaration.updatedAt = new Date().toISOString();
+    if (projectId) declaration.projectId = projectId;
+    if (status === "soumis") {
+      declaration.submittedAt = declaration.updatedAt;
+      declaration.submittedBy = actor.id;
+    }
+    if (status === "valide") {
+      declaration.validatedAt = declaration.updatedAt;
+      declaration.validatedBy = actor.id;
+    }
+    if (declaration.projectId) {
+      const project = db.projects.find((item) => item.id === declaration.projectId);
+      if (project) project.declarationId = declaration.id;
+    }
+    appendAudit(db, {
+      projectId: declaration.projectId,
+      action: status === "valide" ? "declaration.validated" : status === "soumis" ? "declaration.submitted" : "declaration.saved",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: { declarationId: declaration.id, status },
+    });
+    return declaration;
+  });
+}
+
+export async function saveGeneratedDeclarationDocument(
+  document: GeneratedDocument,
+  declarationId: string,
+  actor: AuditActor,
+): Promise<void> {
+  await mutateDatabase((db) => {
+    const index = db.generatedDocuments.findIndex((item) => item.id === document.id);
+    if (index >= 0) db.generatedDocuments[index] = document;
+    else db.generatedDocuments.push(document);
+    const declaration = (db.declarations ?? []).find((item) => item.id === declarationId);
+    if (declaration) {
+      declaration.documentId = document.id;
+      declaration.updatedAt = new Date().toISOString();
+    }
+    appendAudit(db, {
+      projectId: document.projectId,
+      action: "declaration.document_generated",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: {
+        declarationId,
+        documentId: document.id,
+        title: document.title,
+        version: document.version,
+      },
+    });
+  });
+}
+
+export async function updateProjectSoftware(
+  projectId: string,
+  input: { softwareDevelopment: boolean; vcs?: ProjectVcsLocation },
+  actor: AuditActor,
+): Promise<Project> {
+  return mutateDatabase((db) => {
+    const project = db.projects.find((item) => item.id === projectId);
+    if (!project) throw new Error("Projet introuvable.");
+    project.softwareDevelopment = input.softwareDevelopment;
+    project.vcs = input.softwareDevelopment ? input.vcs : undefined;
+    appendAudit(db, {
+      projectId,
+      action: "project.software_updated",
+      actorId: actor.id,
+      actorName: actor.name,
+      details: {
+        softwareDevelopment: project.softwareDevelopment,
+        provider: project.vcs?.provider,
+        namespace: project.vcs?.namespace,
+        repoName: project.vcs?.repoName,
+      },
+    });
+    return project;
+  });
+}
+
+export async function updateProjectVcsState(
+  projectId: string,
+  vcs: ProjectVcsLocation,
+  actor: AuditActor,
+  action: "vcs.repo_created" | "vcs.repo_linked" | "vcs.document_deposited" | "vcs.repo_error",
+): Promise<Project> {
+  return mutateDatabase((db) => {
+    const project = db.projects.find((item) => item.id === projectId);
+    if (!project) throw new Error("Projet introuvable.");
+    project.vcs = vcs;
+    project.softwareDevelopment = true;
+    const declaration = (db.declarations ?? []).find((item) => item.projectId === projectId);
+    if (declaration) declaration.vcs = vcs;
+    appendAudit(db, {
+      projectId,
+      action,
+      actorId: actor.id,
+      actorName: actor.name,
+      details: {
+        provider: vcs.provider,
+        webUrl: vcs.webUrl,
+        cloneUrl: vcs.cloneUrl,
+        sha: vcs.lastCommitSha,
+        status: vcs.repoStatus,
+        error: vcs.repoError,
+      },
+    });
+    return project;
+  });
 }

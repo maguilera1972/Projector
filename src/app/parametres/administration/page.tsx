@@ -10,6 +10,7 @@ import { AdminInvitationsPanel } from "@/components/admin/admin-invitations-pane
 import { AdminMailPanel } from "@/components/admin/admin-mail-panel";
 import { AdminEntraPanel } from "@/components/admin/admin-entra-panel";
 import { AdminTeamsPanel } from "@/components/admin/admin-teams-panel";
+import { AdminVcsPanel } from "@/components/admin/admin-vcs-panel";
 import { getEntraRedirectUri, isEntraLoginEnabled } from "@/lib/auth/entra";
 import { getRequestTranslator } from "@/lib/i18n/server";
 import { getMailSender } from "@/lib/mail/graph";
@@ -23,7 +24,9 @@ import {
   listInvitations,
   getEntraSettings,
   listPlatformAuditLog,
+  getVcsSettings,
 } from "@/lib/db/store";
+import { adminVcsView } from "@/lib/vcs/settings";
 import { getSessionUser } from "@/lib/auth/session";
 import { ALL_PERMISSIONS, hasPermission, isUserActive, PERMISSIONS } from "@/lib/auth/permissions";
 import {
@@ -69,6 +72,7 @@ export default async function AdministrationPage() {
   const mailSender = getMailSender();
   const entraSettings = isAdmin ? await getEntraSettings() : null;
   const platformAudit = isAdmin ? await listPlatformAuditLog(40) : [];
+  const vcsSettings = isAdmin ? adminVcsView(await getVcsSettings()) : null;
 
   const deletionBlockers = isAdmin
     ? Object.fromEntries(
@@ -174,6 +178,8 @@ export default async function AdministrationPage() {
         {isAdmin && <AdminMailPanel sender={mailSender} />}
 
         {isAdmin && <AdminTeamsPanel />}
+
+        {isAdmin && vcsSettings && <AdminVcsPanel initial={vcsSettings} />}
 
         <section
           className={`rounded-xl border border-slate-200 bg-white shadow-sm ${isAdmin || canInvite ? "mt-8" : ""}`}
